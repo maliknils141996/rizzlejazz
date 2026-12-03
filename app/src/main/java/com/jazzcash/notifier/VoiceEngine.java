@@ -9,6 +9,8 @@ import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.util.Log;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 public class VoiceEngine {
@@ -17,6 +19,7 @@ public class VoiceEngine {
     private TextToSpeech tts;
     private boolean isReady = false;
     private final Context context;
+    private final List<String> pendingSpeeches = new ArrayList<>();
 
     public static synchronized VoiceEngine getInstance(Context context) {
         if (instance == null) {
@@ -53,6 +56,16 @@ public class VoiceEngine {
                 // Higher pitch (1.20f) penetrates ambient noise with louder acoustic perception
                 tts.setPitch(1.20f);
                 tts.setSpeechRate(0.95f);
+
+                // Flush any speeches that arrived while TTS was initializing
+                synchronized (pendingSpeeches) {
+                    if (!pendingSpeeches.isEmpty()) {
+                        for (String queued : pendingSpeeches) {
+                            speakInternal(queued);
+                        }
+                        pendingSpeeches.clear();
+                    }
+                }
             }
         });
     }
@@ -142,24 +155,34 @@ public class VoiceEngine {
     }
 
     public void speak(String text) {
-        if (!isSoundEnabled()) return;
+        if (!isSoundEnabled() || text == null || text.trim().isEmpty()) return;
 
         // Force maximum hardware speaker boost
         boostMaxLoudness();
 
-        if (tts != null && isReady) {
-            tts.setPitch(1.20f);
-            tts.setSpeechRate(0.95f);
-
-            Bundle params = new Bundle();
-            params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f); // 100% max software gain
-            params.putString(TextToSpeech.Engine.KEY_PARAM_STREAM, String.valueOf(AudioManager.STREAM_MUSIC));
-            String uid = "PAYMENT_" + System.currentTimeMillis();
-            params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, uid);
-
-            tts.speak(text, TextToSpeech.QUEUE_ADD, params, uid);
-        } else {
-            initTts();
+        synchronized (pendingSpeeches) {
+            if (tts != null && isReady) {
+                speakInternal(text);
+            } else {
+                pendingSpeeches.add(text);
+                if (tts == null) {
+                    initTts();
+                }
+            }
         }
+    }
+
+    private void speakInternal(String text) {
+        if (tts == null || !isReady) return;
+        tts.setPitch(1.20f);
+        tts.setSpeechRate(0.95f);
+
+        Bundle params = new Bundle();
+        params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f); // 100% max software gain
+        params.putString(TextToSpeech.Engine.KEY_PARAM_STREAM, String.valueOf(AudioManager.STREAM_MUSIC));
+        String uid = "PAYMENT_" + System.currentTimeMillis();
+        params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, uid);
+
+        tts.speak(text, TextToSpeech.QUEUE_ADD, params, uid);
     }
 }

@@ -27,14 +27,27 @@ public class SmsReceiver extends BroadcastReceiver {
 
         Object[] pdus = (Object[]) bundle.get("pdus");
         if (pdus == null) return;
+        String format = bundle.getString("format");
 
         StringBuilder fullMsg = new StringBuilder();
         String sender = "";
 
         for (Object pdu : pdus) {
-            SmsMessage sms = SmsMessage.createFromPdu((byte[]) pdu);
-            sender = sms.getDisplayOriginatingAddress();
-            fullMsg.append(sms.getMessageBody());
+            SmsMessage sms;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && format != null) {
+                sms = SmsMessage.createFromPdu((byte[]) pdu, format);
+            } else {
+                sms = SmsMessage.createFromPdu((byte[]) pdu);
+            }
+            if (sms != null) {
+                if (sender == null || sender.isEmpty()) {
+                    sender = sms.getDisplayOriginatingAddress();
+                }
+                String body = sms.getMessageBody();
+                if (body != null) {
+                    fullMsg.append(body);
+                }
+            }
         }
 
         if (sender == null) return;
@@ -65,10 +78,12 @@ public class SmsReceiver extends BroadcastReceiver {
                 s.contains("nbp") || s.contains("alhabib") || s.contains("bahl") ||
                 s.contains("raast");
 
-        boolean hasFinancialContent = (m.contains("rs") || m.contains("pkr")) &&
-                (m.contains("received") || m.contains("recieved") || m.contains("credited") ||
-                 m.contains("sent") || m.contains("debited") || m.contains("transferred") ||
-                 m.contains("paid") || m.contains("qr payment") || m.contains("deposited"));
+        boolean hasFinancialContent = (m.contains("rs") || m.contains("pkr") || m.contains("rupee")) &&
+                (m.contains("received") || m.contains("recieved") || m.contains("credited") || m.contains("credit") ||
+                 m.contains("sent") || m.contains("debited") || m.contains("debit") || m.contains("transferred") ||
+                 m.contains("transfer") || m.contains("paid") || m.contains("payment") ||
+                 m.contains("qr payment") || m.contains("deposited") || m.contains("deposit") ||
+                 m.contains("withdrawn") || m.contains("withdrawal") || m.contains("raast") || m.contains("ibft"));
 
         if (!isFinancialSender && !hasFinancialContent) {
             Log.d(TAG, "Ignoring non-financial SMS from: " + finalSender);
@@ -77,10 +92,17 @@ public class SmsReceiver extends BroadcastReceiver {
 
         Log.d(TAG, "Financial SMS received from: " + finalSender + " | Body: " + finalMsg);
 
+        // Pre-warm VoiceEngine immediately so TTS binds while processing
+        final Context appContext = context.getApplicationContext();
+        VoiceEngine.getInstance(appContext);
+
         final PendingResult pendingResult = goAsync();
         new Thread(() -> {
             try {
-                PaymentProcessor.processIncomingText(context, finalSender, finalMsg);
+                PaymentProcessor.processIncomingText(appContext, finalSender, finalMsg);
+                // Keep receiver alive briefly so background TTS binding can flush queued speech
+                Thread.sleep(1200);
+            } catch (InterruptedException ignored) {
             } finally {
                 pendingResult.finish();
             }

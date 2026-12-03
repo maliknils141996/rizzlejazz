@@ -382,14 +382,6 @@ public class MainActivity extends Activity {
         updatePermissionBanner();
         loadKhataData();
 
-        // Ensure Notification Listener is actively connected
-        boolean notifAccess = NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName());
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && notifAccess) {
-            try {
-                PaymentNotificationListener.requestRebind(new ComponentName(this, PaymentNotificationListener.class));
-            } catch (Exception ignored) {}
-        }
-
         // Register Live Refresh Receiver
         refreshReceiver = new BroadcastReceiver() {
             @Override
@@ -417,22 +409,15 @@ public class MainActivity extends Activity {
 
     private void updatePermissionBanner() {
         boolean runtimePerms = PermissionHelper.hasAllRequiredPermissions(this);
-        boolean notifAccess = NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName());
 
-        if (!runtimePerms || !notifAccess) {
+        if (!runtimePerms) {
             llNotifBanner.setVisibility(View.VISIBLE);
-            if (tvBannerTitle != null) tvBannerTitle.setText("⚠️ تمام پرمیشنز آن کریں (Permissions Required)");
+            if (tvBannerTitle != null) tvBannerTitle.setText("⚠️ ایس ایم ایس پرمیشن آن کریں (SMS Permission Required)");
             if (tvBannerSubtitle != null) {
-                if (!runtimePerms && !notifAccess) {
-                    tvBannerSubtitle.setText("ایس ایم ایس اور نوٹیفکیشن ایکسیس الاؤ کرنے کے لیے نیچے بٹن دبائیں۔");
-                } else if (!runtimePerms) {
-                    tvBannerSubtitle.setText("ادائیگی کی آواز سننے کے لیے ایس ایم ایس پرمیشن الاؤ کریں۔");
-                } else {
-                    tvBannerSubtitle.setText("جاز کیش اور ایزی پیسہ ایپ کے نوٹیفکیشن سننے کے لیے نوٹیفکیشن ایکسیس آن کریں۔");
-                }
+                tvBannerSubtitle.setText("ادائیگی کی آواز سننے کے لیے ایس ایم ایس پرمیشن الاؤ کریں۔");
             }
             if (btnEnableNotif != null) {
-                btnEnableNotif.setText("⚡ تمام پرمیشنز الاؤ کریں (Allow All Permissions)");
+                btnEnableNotif.setText("⚡ ایس ایم ایس پرمیشن الاؤ کریں (Allow SMS Permission)");
             }
         } else {
             llNotifBanner.setVisibility(View.GONE);
@@ -445,7 +430,6 @@ public class MainActivity extends Activity {
             hasSms = (checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED &&
                       checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED);
         }
-        boolean hasNotifAccess = NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName());
 
         if (!hasSms) {
             // Check if permanently denied, if so open app details
@@ -462,13 +446,8 @@ public class MainActivity extends Activity {
             }
             getSharedPreferences("PayVoxPerms", MODE_PRIVATE).edit().putBoolean("sms_asked", true).apply();
             PermissionHelper.requestAppPermissions(this);
-        } else if (!hasNotifAccess) {
-            try {
-                startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-                Toast.makeText(this, "PayVox ko dhoondh kar ON karein", Toast.LENGTH_LONG).show();
-            } catch (Exception e) {
-                startActivity(new Intent(Settings.ACTION_SETTINGS));
-            }
+        } else {
+            PermissionHelper.requestAppPermissions(this);
         }
     }
 
@@ -482,16 +461,6 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        
-        // If notification access is still missing, immediately open notification settings
-        boolean hasNotifAccess = NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName());
-        if (!hasNotifAccess) {
-            try {
-                startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-                Toast.makeText(this, "PayVox ko dhoondh kar ON karein", Toast.LENGTH_LONG).show();
-            } catch (Exception ignored) {}
-        }
-
         updatePermissionBanner();
     }
 
