@@ -53,31 +53,6 @@ public class VoiceEngine {
                     tts.setLanguage(Locale.US);
                 }
 
-                // Prefer clear female voice when multiple voices exist on device
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    try {
-                        java.util.Set<android.speech.tts.Voice> voices = tts.getVoices();
-                        if (voices != null) {
-                            android.speech.tts.Voice chosen = null;
-                            for (android.speech.tts.Voice v : voices) {
-                                if (v.getLocale() != null && "hi".equalsIgnoreCase(v.getLocale().getLanguage())) {
-                                    String vn = v.getName() != null ? v.getName().toLowerCase(Locale.ROOT) : "";
-                                    if (vn.contains("female") || vn.contains("hia") || vn.contains("hic") || vn.contains("swara")) {
-                                        chosen = v;
-                                        break;
-                                    }
-                                    if (chosen == null && !vn.contains("male") && !vn.contains("hid") && !vn.contains("hie")) {
-                                        chosen = v;
-                                    }
-                                }
-                            }
-                            if (chosen != null) {
-                                tts.setVoice(chosen);
-                            }
-                        }
-                    } catch (Exception ignored) {}
-                }
-
                 // Higher pitch (1.20f) penetrates ambient noise with louder acoustic perception
                 tts.setPitch(1.20f);
                 tts.setSpeechRate(0.95f);
