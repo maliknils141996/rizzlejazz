@@ -60,7 +60,7 @@ public class ActivationActivity extends Activity {
         btnWhatsAppSupport.setOnClickListener(v -> openWhatsAppForSupport());
 
         btnActivationAllowPerm.setOnClickListener(v -> {
-            PermissionHelper.requestAppPermissions(this);
+            PermissionHelper.handleSmartSmsPermission(this);
         });
 
         // Prompt permissions directly on launch if not already granted
@@ -91,9 +91,7 @@ public class ActivationActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         updatePermissionBanner();
-        if (PermissionHelper.hasAllRequiredPermissions(this)) {
-            Toast.makeText(this, "Permissions Allowed!", Toast.LENGTH_SHORT).show();
-        }
+        PermissionHelper.onPermissionResult(this);
     }
 
     private void handleActivation() {

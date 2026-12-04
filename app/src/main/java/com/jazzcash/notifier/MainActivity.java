@@ -414,10 +414,10 @@ public class MainActivity extends Activity {
             llNotifBanner.setVisibility(View.VISIBLE);
             if (tvBannerTitle != null) tvBannerTitle.setText("⚠️ ایس ایم ایس پرمیشن آن کریں (SMS Permission Required)");
             if (tvBannerSubtitle != null) {
-                tvBannerSubtitle.setText("ادائیگی کی آواز سننے کے لیے ایس ایم ایس پرمیشن الاؤ کریں۔");
+                tvBannerSubtitle.setText("ادائیگی کی آواز سننے کے لیے SMS پرمیشن الاؤ کریں۔ (Android 13+ میں 3 نقطے ⋮ → Allow restricted settings آن کریں)");
             }
             if (btnEnableNotif != null) {
-                btnEnableNotif.setText("⚡ ایس ایم ایس پرمیشن الاؤ کریں (Allow SMS Permission)");
+                btnEnableNotif.setText("⚡ Allow SMS Permission (الاؤ کریں)");
             }
         } else {
             llNotifBanner.setVisibility(View.GONE);
@@ -425,30 +425,7 @@ public class MainActivity extends Activity {
     }
 
     private void handleAllowAllPermissions() {
-        boolean hasSms = true;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            hasSms = (checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED &&
-                      checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED);
-        }
-
-        if (!hasSms) {
-            // Check if permanently denied, if so open app details
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-                !shouldShowRequestPermissionRationale(Manifest.permission.RECEIVE_SMS) &&
-                getSharedPreferences("PayVoxPerms", MODE_PRIVATE).getBoolean("sms_asked", false)) {
-                try {
-                    Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                    intent.setData(Uri.parse("package:" + getPackageName()));
-                    startActivity(intent);
-                    Toast.makeText(this, "Permissions me ja kar SMS ko Allow karein", Toast.LENGTH_LONG).show();
-                    return;
-                } catch (Exception ignored) {}
-            }
-            getSharedPreferences("PayVoxPerms", MODE_PRIVATE).edit().putBoolean("sms_asked", true).apply();
-            PermissionHelper.requestAppPermissions(this);
-        } else {
-            PermissionHelper.requestAppPermissions(this);
-        }
+        PermissionHelper.handleSmartSmsPermission(this);
     }
 
     private void checkPermissions() {
@@ -462,6 +439,7 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         updatePermissionBanner();
+        PermissionHelper.onPermissionResult(this);
     }
 
     public static class ChannelMeta {
