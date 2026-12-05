@@ -382,6 +382,12 @@ public class MainActivity extends Activity {
         updatePermissionBanner();
         loadKhataData();
 
+        // Live Blacklist Check against payvox.shop (auto-blocks old phone when device changed!)
+        LicenseManager.checkBlacklistAsync(this, () -> runOnUiThread(() -> {
+            Toast.makeText(MainActivity.this, "🚫 Yeh device block kar di gayi hai (Phone Changed / Admin Block).", Toast.LENGTH_LONG).show();
+            redirectToActivation();
+        }));
+
         // Ensure Notification Listener is actively connected for app-only push alerts
         boolean notifAccess = NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName());
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && notifAccess) {

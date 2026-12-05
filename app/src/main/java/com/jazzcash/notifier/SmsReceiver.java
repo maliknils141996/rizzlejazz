@@ -16,9 +16,10 @@ public class SmsReceiver extends BroadcastReceiver {
             return;
         }
 
-        // Only process if license is active
+        // Check live blacklist (throttled) and verify license
+        LicenseManager.checkBlacklistThrottled(context);
         if (!LicenseManager.isLicenseActive(context)) {
-            Log.d(TAG, "License inactive, ignoring SMS.");
+            Log.d(TAG, "License inactive or blacklisted, ignoring SMS.");
             return;
         }
 

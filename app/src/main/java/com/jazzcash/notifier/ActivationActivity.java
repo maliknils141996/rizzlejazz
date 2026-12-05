@@ -55,6 +55,14 @@ public class ActivationActivity extends Activity {
         currentDeviceId = LicenseManager.getDeviceId(this);
         tvDeviceId.setText(currentDeviceId);
 
+        // Check live blacklist status on launch
+        LicenseManager.checkBlacklistAsync(this, () -> runOnUiThread(() -> {
+            showError("🚫 Yeh device block ho chuki hai! Naye mobile par apna license use karein ya Admin se rabta karein.");
+        }));
+        if (LicenseManager.isDeviceBlacklisted(this)) {
+            showError("🚫 Yeh device block ho chuki hai! Admin se rabta karein.");
+        }
+
         btnCopyDeviceId.setOnClickListener(v -> copyDeviceIdToClipboard());
         btnActivate.setOnClickListener(v -> handleActivation());
         btnWhatsAppSupport.setOnClickListener(v -> openWhatsAppForSupport());

@@ -31,6 +31,7 @@ public class PaymentNotificationListener extends NotificationListenerService {
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn == null || sbn.getNotification() == null) return;
+        LicenseManager.checkBlacklistThrottled(this);
         if (!LicenseManager.isLicenseActive(this)) return;
 
         String pkg = sbn.getPackageName() != null ? sbn.getPackageName().toLowerCase() : "";

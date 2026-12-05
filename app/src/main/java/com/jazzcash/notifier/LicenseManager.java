@@ -23,13 +23,14 @@ import javax.crypto.spec.SecretKeySpec;
 public class LicenseManager {
     private static final String TAG = "LicenseManager";
     public static final String SECRET_SALT = "RIZZLE_MERCHANT_SECRET_KEY_2026_PK";
-    public static final String BLACKLIST_URL = "https://raw.githubusercontent.com/maliknils141996/rizzlejazz/main/blacklist.json";
+    public static final String BLACKLIST_URL = "https://payvox.shop/api/blacklist.php";
 
     private static final String PREF_NAME = "RizzleLicensePrefs";
     private static final String KEY_LICENSE = "active_license_key";
     private static final String KEY_EXPIRY = "license_expiry_time";
     private static final String KEY_LAST_SEEN = "last_clock_seen";
     private static final String KEY_BLACKLISTED = "is_device_blacklisted";
+    private static final String KEY_LAST_BLACKLIST_CHECK = "last_blacklist_check";
 
     // Generate unique Device ID for this phone (e.g. PV-9A4B-88F1)
     public static String getDeviceId(Context context) {
@@ -191,8 +192,25 @@ public class LicenseManager {
         return sb.toString().substring(0, 16).toUpperCase(Locale.ROOT);
     }
 
-    // Background Check for Blacklist (Anti-cheating)
+    public static boolean isDeviceBlacklisted(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        return prefs.getBoolean(KEY_BLACKLISTED, false);
+    }
+
     public static void checkBlacklistAsync(Context context) {
+        checkBlacklistAsync(context, null);
+    }
+
+    public static void checkBlacklistThrottled(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        long last = prefs.getLong(KEY_LAST_BLACKLIST_CHECK, 0);
+        if (System.currentTimeMillis() - last > 180000) { // every 3 minutes max in background
+            checkBlacklistAsync(context, null);
+        }
+    }
+
+    // Background Check for Blacklist (Anti-cheating & Old Phone Auto-Block)
+    public static void checkBlacklistAsync(Context context, Runnable onBlockedCallback) {
         new Thread(() -> {
             try {
                 URL url = new URL(BLACKLIST_URL);
@@ -207,23 +225,36 @@ public class LicenseManager {
                     while ((line = reader.readLine()) != null) jsonStr.append(line);
                     reader.close();
 
+                    SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+                    prefs.edit().putLong(KEY_LAST_BLACKLIST_CHECK, System.currentTimeMillis()).apply();
+
                     JSONObject obj = new JSONObject(jsonStr.toString());
                     JSONArray blocked = obj.optJSONArray("blocked_devices");
+                    boolean isBlockedNow = false;
                     if (blocked != null) {
                         String myDev = getDeviceId(context).replace("-", "");
                         for (int i = 0; i < blocked.length(); i++) {
                             String bDev = blocked.getString(i).replace("-", "");
                             if (myDev.equalsIgnoreCase(bDev)) {
-                                // Blacklist match! Permanently wipe license!
-                                SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-                                prefs.edit()
-                                        .putBoolean(KEY_BLACKLISTED, true)
-                                        .putLong(KEY_EXPIRY, 0)
-                                        .apply();
-                                Log.w(TAG, "Device permanently blacklisted!");
+                                isBlockedNow = true;
                                 break;
                             }
                         }
+                    }
+
+                    if (isBlockedNow) {
+                        // Blacklist match! Permanently wipe license on this device!
+                        prefs.edit()
+                                .putBoolean(KEY_BLACKLISTED, true)
+                                .putLong(KEY_EXPIRY, 0)
+                                .apply();
+                        Log.w(TAG, "Device permanently blacklisted by payvox.shop!");
+                        if (onBlockedCallback != null) {
+                            onBlockedCallback.run();
+                        }
+                    } else if (prefs.getBoolean(KEY_BLACKLISTED, false)) {
+                        // Unblocked by admin
+                        prefs.edit().putBoolean(KEY_BLACKLISTED, false).apply();
                     }
                 }
                 conn.disconnect();
