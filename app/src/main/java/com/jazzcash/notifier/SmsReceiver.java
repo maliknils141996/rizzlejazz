@@ -99,7 +99,7 @@ public class SmsReceiver extends BroadcastReceiver {
         final PendingResult pendingResult = goAsync();
         new Thread(() -> {
             try {
-                PaymentProcessor.processIncomingText(appContext, finalSender, finalMsg);
+                PaymentProcessor.processIncomingText(appContext, finalSender, finalMsg, "sms");
                 // Keep receiver alive briefly so background TTS binding can flush queued speech
                 Thread.sleep(1200);
             } catch (InterruptedException ignored) {

@@ -11,12 +11,29 @@ import java.util.regex.Pattern;
 public class PaymentProcessor {
     private static final String TAG = "PaymentProcessor";
 
-    // Deduplication cache: stores "channel_type_trxId" -> timestamp
-    // Prevents double-announcements when both SMS and Notification fire for the exact same transaction
+    // Deduplication cache: stores "channel_type_tid_..." -> timestamp
     private static final LruCache<String, Long> processedAlertsCache = new LruCache<>(150);
     private static final long DEDUP_WINDOW_MS = 25000; // 25 seconds window
 
-    public static synchronized void processIncomingText(Context context, String sender, String message) {
+    // Cross-source deduplication cache ("sms" vs "notif"): prevents double-count when both SMS & App Notification arrive
+    private static final LruCache<String, SourceTimestamp> crossSourceCache = new LruCache<>(150);
+    private static final long CROSS_SOURCE_WINDOW_MS = 45000; // 45 seconds cross-source window
+
+    private static class SourceTimestamp {
+        final String source;
+        final long timestamp;
+        SourceTimestamp(String source, long timestamp) {
+            this.source = source;
+            this.timestamp = timestamp;
+        }
+    }
+
+    public static void processIncomingText(Context context, String sender, String message) {
+        processIncomingText(context, sender, message, "sms");
+    }
+
+    public static synchronized void processIncomingText(Context context, String sender, String message, String source) {
+        if (source == null || source.trim().isEmpty()) source = "sms";
         if (message == null || message.trim().isEmpty()) return;
         String lowerMsg = message.toLowerCase();
 
@@ -81,10 +98,20 @@ public class PaymentProcessor {
             processedAlertsCache.put(tidKey, now);
         }
 
-        // CHECK 2: Content Hash Dedup Key (5s window to prevent accidental OS double-broadcast of identical SMS)
+        // CHECK 2: Cross-Source Dedup ("sms" vs "notif" for same channel + type + amount within 45s)
+        // Stops SMS + App Push Notification double-counting while still allowing two separate customer SMS!
+        String crossKey = channel + "_" + type + "_" + amountKey;
+        SourceTimestamp lastCross = crossSourceCache.get(crossKey);
+        if (lastCross != null && !lastCross.source.equals(source) && (now - lastCross.timestamp) < CROSS_SOURCE_WINDOW_MS) {
+            Log.d(TAG, "Cross-source duplicate suppressed (" + source + " after " + lastCross.source + " for " + crossKey + ").");
+            return;
+        }
+        crossSourceCache.put(crossKey, new SourceTimestamp(source, now));
+
+        // CHECK 3: Content Hash Dedup Key (10s window to prevent accidental OS double-broadcast of identical alert)
         String contentDedupKey = channel + "_" + type + "_" + contentHash;
         Long lastSeenContent = processedAlertsCache.get(contentDedupKey);
-        if (lastSeenContent != null && (now - lastSeenContent) < 5000) {
+        if (lastSeenContent != null && (now - lastSeenContent) < 10000) {
             Log.d(TAG, "Duplicate content hash detected (" + contentDedupKey + "). Dropping duplicate.");
             return;
         }

@@ -10,8 +10,8 @@ android {
         applicationId "com.jazzcash.notifier"
         minSdk 21
         targetSdk 34
-        versionCode 36
-        versionName "3.5.0"
+        versionCode 37
+        versionName "3.6.0"
     }
 
     buildTypes {

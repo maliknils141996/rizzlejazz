@@ -382,6 +382,14 @@ public class MainActivity extends Activity {
         updatePermissionBanner();
         loadKhataData();
 
+        // Ensure Notification Listener is actively connected for app-only push alerts
+        boolean notifAccess = NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && notifAccess) {
+            try {
+                PaymentNotificationListener.requestRebind(new ComponentName(this, PaymentNotificationListener.class));
+            } catch (Exception ignored) {}
+        }
+
         // Register Live Refresh Receiver
         refreshReceiver = new BroadcastReceiver() {
             @Override
@@ -409,15 +417,20 @@ public class MainActivity extends Activity {
 
     private void updatePermissionBanner() {
         boolean runtimePerms = PermissionHelper.hasAllRequiredPermissions(this);
+        boolean notifAccess = NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName());
 
-        if (!runtimePerms) {
+        if (!runtimePerms || !notifAccess) {
             llNotifBanner.setVisibility(View.VISIBLE);
-            if (tvBannerTitle != null) tvBannerTitle.setText("⚠️ ایس ایم ایس پرمیشن آن کریں (SMS Permission Required)");
+            if (tvBannerTitle != null) tvBannerTitle.setText("⚠️ تمام پرمیشنز آن کریں (Permissions Required)");
             if (tvBannerSubtitle != null) {
-                tvBannerSubtitle.setText("ادائیگی کی آواز سننے کے لیے SMS پرمیشن الاؤ کریں۔ (Android 13+ میں 3 نقطے ⋮ → Allow restricted settings آن کریں)");
+                if (!runtimePerms) {
+                    tvBannerSubtitle.setText("ادائیگی کی آواز سننے کے لیے SMS پرمیشن الاؤ کریں۔ (Android 13+ میں 3 نقطے ⋮ → Allow restricted settings آن کریں)");
+                } else {
+                    tvBannerSubtitle.setText("اگر JazzCash کا SMS نہ آئے تو ایپ نوٹیفکیشن پکڑنے کے لیے Notification Access آن کریں۔");
+                }
             }
             if (btnEnableNotif != null) {
-                btnEnableNotif.setText("⚡ Allow SMS Permission (الاؤ کریں)");
+                btnEnableNotif.setText(!runtimePerms ? "⚡ Allow SMS Permission (الاؤ کریں)" : "🔔 Enable Notification Access (آن کریں)");
             }
         } else {
             llNotifBanner.setVisibility(View.GONE);
@@ -425,7 +438,19 @@ public class MainActivity extends Activity {
     }
 
     private void handleAllowAllPermissions() {
-        PermissionHelper.handleSmartSmsPermission(this);
+        if (!PermissionHelper.hasAllRequiredPermissions(this)) {
+            PermissionHelper.handleSmartSmsPermission(this);
+            return;
+        }
+        boolean hasNotifAccess = NotificationManagerCompat.getEnabledListenerPackages(this).contains(getPackageName());
+        if (!hasNotifAccess) {
+            try {
+                startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                Toast.makeText(this, "PayVox ko dhoondh kar Notification Access ON karein", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            }
+        }
     }
 
     private void checkPermissions() {
