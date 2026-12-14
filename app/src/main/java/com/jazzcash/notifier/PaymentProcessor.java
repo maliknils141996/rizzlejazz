@@ -13,17 +13,26 @@ public class PaymentProcessor {
 
     // Deduplication cache: stores "channel_type_tid_..." -> timestamp
     private static final LruCache<String, Long> processedAlertsCache = new LruCache<>(150);
-    private static final long DEDUP_WINDOW_MS = 25000; // 25 seconds window
+    private static final long DEDUP_WINDOW_MS = 45000; // 45 seconds window
 
-    // Cross-source deduplication cache ("sms" vs "notif"): prevents double-count when both SMS & App Notification arrive
-    private static final LruCache<String, SourceTimestamp> crossSourceCache = new LruCache<>(150);
-    private static final long CROSS_SOURCE_WINDOW_MS = 45000; // 45 seconds cross-source window
+    // Smart Multi-Alert Deduplication Cache: prevents double/triple count from:
+    // 1) Normal SMS + Merchant/QR SMS (JazzCash / Easypaisa double SMS)
+    // 2) SMS + App Push Notification
+    private static final LruCache<String, AlertFingerprint> recentAmountCache = new LruCache<>(150);
+    private static final long MULTI_ALERT_WINDOW_MS = 45000; // 45 seconds window
 
-    private static class SourceTimestamp {
+    private static class AlertFingerprint {
         final String source;
+        final String trxId;
+        final boolean hasExplicitTid;
+        final boolean isMerchantOrQr;
         final long timestamp;
-        SourceTimestamp(String source, long timestamp) {
+
+        AlertFingerprint(String source, String trxId, boolean hasExplicitTid, boolean isMerchantOrQr, long timestamp) {
             this.source = source;
+            this.trxId = trxId;
+            this.hasExplicitTid = hasExplicitTid;
+            this.isMerchantOrQr = isMerchantOrQr;
             this.timestamp = timestamp;
         }
     }
@@ -70,6 +79,12 @@ public class PaymentProcessor {
         }
         boolean isOutflow = "outflow".equalsIgnoreCase(type);
 
+        // Finalize channel before dedup if generic bank on incoming payment
+        String targetBank = detectMentionedBank(message);
+        if (!isOutflow && "bank".equalsIgnoreCase(channel) && targetBank != null) {
+            channel = targetBank;
+        }
+
         // 4. Extract Amount
         double amount = extractAmount(message);
         if (amount <= 0) {
@@ -80,6 +95,11 @@ public class PaymentProcessor {
         // 5. Extract Trx ID or Create Deterministic Fingerprint
         String trxId = extractTrxId(message, channel, amount);
         boolean hasExplicitTid = (trxId != null && !trxId.isEmpty() && !trxId.startsWith("TX-"));
+        boolean isMerchantOrQr = lowerMsg.contains("dear merchant") ||
+                lowerMsg.contains("merchant payment") ||
+                lowerMsg.contains("till id") ||
+                lowerMsg.contains("qr payment") ||
+                lowerMsg.contains("business account");
 
         // Deduplication fingerprint
         String normMessage = message.replaceAll("\\s+", " ").trim().toLowerCase();
@@ -98,15 +118,25 @@ public class PaymentProcessor {
             processedAlertsCache.put(tidKey, now);
         }
 
-        // CHECK 2: Cross-Source Dedup ("sms" vs "notif" for same channel + type + amount within 45s)
-        // Stops SMS + App Push Notification double-counting while still allowing two separate customer SMS!
-        String crossKey = channel + "_" + type + "_" + amountKey;
-        SourceTimestamp lastCross = crossSourceCache.get(crossKey);
-        if (lastCross != null && !lastCross.source.equals(source) && (now - lastCross.timestamp) < CROSS_SOURCE_WINDOW_MS) {
-            Log.d(TAG, "Cross-source duplicate suppressed (" + source + " after " + lastCross.source + " for " + crossKey + ").");
-            return;
+        // CHECK 2: Smart Multi-Alert Dedup (handles Double Merchant/QR SMS + App Notification within 45s)
+        String dedupAmountKey = channel + "_" + type + "_" + amountKey;
+        AlertFingerprint lastAlert = recentAmountCache.get(dedupAmountKey);
+        if (lastAlert != null && (now - lastAlert.timestamp) < MULTI_ALERT_WINDOW_MS) {
+            boolean bothHaveDifferentRealTids =
+                    "sms".equals(source) &&
+                    "sms".equals(lastAlert.source) &&
+                    !isMerchantOrQr &&
+                    !lastAlert.isMerchantOrQr &&
+                    hasExplicitTid &&
+                    lastAlert.hasExplicitTid &&
+                    !trxId.equalsIgnoreCase(lastAlert.trxId);
+
+            if (!bothHaveDifferentRealTids) {
+                Log.d(TAG, "Duplicate/Merchant/Cross-source alert suppressed (" + source + " after " + lastAlert.source + " for " + dedupAmountKey + ").");
+                return;
+            }
         }
-        crossSourceCache.put(crossKey, new SourceTimestamp(source, now));
+        recentAmountCache.put(dedupAmountKey, new AlertFingerprint(source, trxId, hasExplicitTid, isMerchantOrQr, now));
 
         // CHECK 3: Content Hash Dedup Key (10s window to prevent accidental OS double-broadcast of identical alert)
         String contentDedupKey = channel + "_" + type + "_" + contentHash;
@@ -117,21 +147,13 @@ public class PaymentProcessor {
         }
         processedAlertsCache.put(contentDedupKey, now);
 
-        // 7. Extract Counterparty and Mentioned Destination Bank
+        // 7. Extract Counterparty and Channel Voice Name
         String counterparty = extractCounterparty(message, isOutflow);
         if (counterparty.isEmpty()) {
             counterparty = isOutflow ? "Recipient" : (VoiceEngine.getChannelVoiceName(channel) + " Customer");
         }
 
-        String targetBank = detectMentionedBank(message);
         String channelVoice = VoiceEngine.getChannelVoiceName(channel);
-
-        // If generic bank on an INCOMING payment, upgrade to specific mentioned bank
-        // (Never do this on outflow, because mentioned bank in outflow is the recipient's bank!)
-        if (!isOutflow && "bank".equalsIgnoreCase(channel) && targetBank != null) {
-            channel = targetBank;
-            channelVoice = VoiceEngine.getChannelVoiceName(channel);
-        }
 
         String whoSent = isOutflow ? "Shop" : counterparty;
         String whoReceived = isOutflow ? counterparty : "Shop";
