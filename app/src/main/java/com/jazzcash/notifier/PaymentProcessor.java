@@ -171,17 +171,26 @@ public class PaymentProcessor {
             purpose = channelVoice + " Payment Received";
         }
 
-        // 8. Voice Announcement & Khata Record (Strictly 1-to-1 per SMS: Send -> Outflow, Receive -> Inflow)
+        // 8. Save to Khata DB FIRST (persistent SQLite dedup!), and ONLY speak if newly inserted!
+        DatabaseHelper db = DatabaseHelper.getInstance(context);
+        boolean allowRecentAmountDedup = (!hasExplicitTid || isMerchantOrQr || "notif".equals(source));
+        if (allowRecentAmountDedup && db.hasRecentTransaction(channel, type, amount, 60)) {
+            Log.d(TAG, "DB recent-amount duplicate suppressed (" + channel + "_" + type + "_" + amountKey + ").");
+            return;
+        }
+
+        boolean inserted = db.insertTransaction(trxId, amount, type, channel, whoSent, whoReceived, purpose);
+        if (!inserted) {
+            Log.d(TAG, "DB duplicate TID suppressed (" + trxId + "). Skipping voice & count.");
+            return;
+        }
+
+        Log.d(TAG, "Recorded " + type + " of Rs. " + amount + " on " + channel + " (TID: " + trxId + ")");
+
         if ("inflow".equalsIgnoreCase(type)) {
             VoiceEngine.getInstance(context).speakPayment(channel, amount);
         } else if ("outflow".equalsIgnoreCase(type)) {
             VoiceEngine.getInstance(context).speakOutflow(channel, amount);
-        }
-
-        DatabaseHelper db = DatabaseHelper.getInstance(context);
-        boolean inserted = db.insertTransaction(trxId, amount, type, channel, whoSent, whoReceived, purpose);
-        if (inserted) {
-            Log.d(TAG, "Recorded " + type + " of Rs. " + amount + " on " + channel + " (TID: " + trxId + ")");
         }
 
         // 10. Live refresh MainActivity UI
@@ -499,7 +508,7 @@ public class PaymentProcessor {
 
     private static String extractTrxId(String msg, String channel, double amount) {
         try {
-            Pattern p = Pattern.compile("(?:Trx\\s*ID|TID|TxID|Txn\\s*ID|Transaction\\s*ID|TXN|Trans\\s*ID|Ref(?:erence)?\\s*(?:No|ID|#)?|STAN)[:\\s]*([A-Za-z0-9]+)", Pattern.CASE_INSENSITIVE);
+            Pattern p = Pattern.compile("(?:Trx\\s*ID|TID|TxID|Txn\\s*ID|Transaction\\s*ID|TXN|Trans\\s*ID|Ref(?:erence)?\\s*(?:No|ID|#)?|STAN)(?:\\s+is)?[:\\s#]*([A-Za-z0-9]{5,})", Pattern.CASE_INSENSITIVE);
             Matcher m = p.matcher(msg);
             if (m.find()) {
                 return m.group(1).trim();

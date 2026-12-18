@@ -101,6 +101,22 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return res != -1;
     }
 
+    public synchronized boolean hasRecentTransaction(String channel, String type, double amount, int windowSeconds) {
+        SQLiteDatabase db = this.getReadableDatabase();
+        String safeChannel = channel != null ? channel.toLowerCase() : "jazzcash";
+        String safeType = type != null ? type.toLowerCase() : "inflow";
+        long cutoffMs = System.currentTimeMillis() - (windowSeconds * 1000L);
+        String cutoffStr = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date(cutoffMs));
+
+        Cursor c = db.rawQuery(
+                "SELECT id FROM " + TABLE_TX + " WHERE channel = ? AND type = ? AND ABS(amount - ?) < 0.01 AND created_at >= ? LIMIT 1",
+                new String[]{safeChannel, safeType, String.valueOf(amount), cutoffStr}
+        );
+        boolean exists = c.moveToFirst();
+        c.close();
+        return exists;
+    }
+
     public synchronized KhataStats getStats(String startDate, String endDate) {
         return getStats(startDate, endDate, "all");
     }
