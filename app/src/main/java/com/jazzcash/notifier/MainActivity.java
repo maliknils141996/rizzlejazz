@@ -59,14 +59,9 @@ public class MainActivity extends Activity {
     private TextView tvTotalOutflowSummary;
     private Button btnShareSummary;
 
-    // Dual Accounts (JazzCash & Easypaisa)
-    private TextView tvJazzNetBalance;
-    private TextView tvJazzInflow;
-    private TextView tvJazzOutflow;
-
-    private TextView tvEasyNetBalance;
-    private TextView tvEasyInflow;
-    private TextView tvEasyOutflow;
+    // Horizontal Scrollable Account Ledgers (All Banks & Wallets)
+    private LinearLayout llAccountLedgersContainer;
+    private final List<BankOption> allBankOptions = new ArrayList<>();
 
     // Filter Buttons
     private Button btnFilterToday;
@@ -183,13 +178,7 @@ public class MainActivity extends Activity {
         btnDownloadPdfHero = findViewById(R.id.btnDownloadPdfHero);
         btnDownloadPdf = findViewById(R.id.btnDownloadPdf);
 
-        tvJazzNetBalance = findViewById(R.id.tvJazzNetBalance);
-        tvJazzInflow = findViewById(R.id.tvJazzInflow);
-        tvJazzOutflow = findViewById(R.id.tvJazzOutflow);
-
-        tvEasyNetBalance = findViewById(R.id.tvEasyNetBalance);
-        tvEasyInflow = findViewById(R.id.tvEasyInflow);
-        tvEasyOutflow = findViewById(R.id.tvEasyOutflow);
+        llAccountLedgersContainer = findViewById(R.id.llAccountLedgersContainer);
 
         btnFilterToday = findViewById(R.id.btnFilterToday);
         btnFilterYesterday = findViewById(R.id.btnFilterYesterday);
@@ -254,6 +243,9 @@ public class MainActivity extends Activity {
         options.add(new BankOption("albaraka", "Al Baraka Bank", R.drawable.ic_bank_albaraka));
         options.add(new BankOption("dib", "Dubai Islamic Bank", R.drawable.ic_bank_dib));
         options.add(new BankOption("scb", "Standard Chartered", R.drawable.ic_bank_scb));
+
+        allBankOptions.clear();
+        allBankOptions.addAll(options);
 
         BankSpinnerAdapter adapter = new BankSpinnerAdapter(this, options);
         spinnerBankFilter.setAdapter(adapter);
@@ -560,24 +552,112 @@ public class MainActivity extends Activity {
         // 1. Overall Stats for Selected Bank (or Combined)
         DatabaseHelper.KhataStats totalStats = db.getStats(startDate, endDate, selectedBankFilter);
         tvNetBalance.setText("Rs. " + currencyFmt.format(totalStats.netBalance));
-        tvTotalInflowSummary.setText("↓ In: Rs. " + intCurrencyFmt.format(totalStats.totalInflow) + " (" + totalStats.inflowCount + ")");
-        tvTotalOutflowSummary.setText("↑ Out: Rs. " + intCurrencyFmt.format(totalStats.totalOutflow) + " (" + totalStats.outflowCount + ")");
+        tvTotalInflowSummary.setText("In: Rs. " + intCurrencyFmt.format(totalStats.totalInflow) + " (" + totalStats.inflowCount + ")");
+        tvTotalOutflowSummary.setText("Out: Rs. " + intCurrencyFmt.format(totalStats.totalOutflow) + " (" + totalStats.outflowCount + ")");
 
-        // 2. JazzCash Stats (8558)
-        DatabaseHelper.KhataStats jazzStats = db.getStats(startDate, endDate, "jazzcash");
-        tvJazzNetBalance.setText("Rs. " + currencyFmt.format(jazzStats.netBalance));
-        tvJazzInflow.setText("↓ In: Rs. " + intCurrencyFmt.format(jazzStats.totalInflow));
-        tvJazzOutflow.setText("↑ Out: Rs. " + intCurrencyFmt.format(jazzStats.totalOutflow));
+        // 2. Render Horizontal Scrollable Account Ledger Cards for ALL Banks & Wallets
+        renderAccountLedgerCards(db, startDate, endDate);
 
-        // 3. Easypaisa Stats (3737)
-        DatabaseHelper.KhataStats easyStats = db.getStats(startDate, endDate, "easypaisa");
-        tvEasyNetBalance.setText("Rs. " + currencyFmt.format(easyStats.netBalance));
-        tvEasyInflow.setText("↓ In: Rs. " + intCurrencyFmt.format(easyStats.totalInflow));
-        tvEasyOutflow.setText("↑ Out: Rs. " + intCurrencyFmt.format(easyStats.totalOutflow));
-
-        // 4. Live Transactions Feed for Selected Bank (or all)
+        // 3. Live Transactions Feed for Selected Bank (or all)
         loadedTransactions = db.getTransactions(startDate, endDate, selectedBankFilter);
         renderTransactionsList();
+    }
+
+    private void renderAccountLedgerCards(DatabaseHelper db, String startDate, String endDate) {
+        if (llAccountLedgersContainer == null) return;
+        llAccountLedgersContainer.removeAllViews();
+
+        float density = getResources().getDisplayMetrics().density;
+        int cardWidth = (int) (164 * density);
+        int pad = (int) (13 * density);
+        int marginEnd = (int) (10 * density);
+        int iconSize = (int) (24 * density);
+
+        for (int i = 0; i < allBankOptions.size(); i++) {
+            BankOption opt = allBankOptions.get(i);
+            if ("all".equalsIgnoreCase(opt.key)) continue;
+
+            DatabaseHelper.KhataStats bStats = db.getStats(startDate, endDate, opt.key);
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            if ("jazzcash".equalsIgnoreCase(opt.key)) {
+                card.setBackgroundResource(R.drawable.card_jazzcash_white);
+            } else if ("easypaisa".equalsIgnoreCase(opt.key)) {
+                card.setBackgroundResource(R.drawable.card_easypaisa_white);
+            } else {
+                card.setBackgroundResource(R.drawable.card_white);
+            }
+            card.setPadding(pad, pad, pad, pad);
+            card.setElevation(2 * density);
+
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(cardWidth, LinearLayout.LayoutParams.WRAP_CONTENT);
+            cardParams.setMarginEnd(marginEnd);
+            card.setLayoutParams(cardParams);
+
+            // Header row: Real Bank Logo + Bank Name
+            LinearLayout header = new LinearLayout(this);
+            header.setOrientation(LinearLayout.HORIZONTAL);
+            header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+            ImageView ivIcon = new ImageView(this);
+            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(iconSize, iconSize);
+            iconParams.setMarginEnd((int) (6 * density));
+            ivIcon.setLayoutParams(iconParams);
+            ivIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            ivIcon.setImageResource(opt.iconResId);
+            header.addView(ivIcon);
+
+            TextView tvTitle = new TextView(this);
+            tvTitle.setText(opt.label);
+            tvTitle.setTextColor(Color.parseColor("#0F172A"));
+            tvTitle.setTextSize(11.5f);
+            tvTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            tvTitle.setSingleLine(true);
+            tvTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            header.addView(tvTitle);
+
+            card.addView(header);
+
+            // Net Balance
+            TextView tvBal = new TextView(this);
+            tvBal.setText("Rs. " + currencyFmt.format(bStats.netBalance));
+            tvBal.setTextColor(Color.parseColor("#0F172A"));
+            tvBal.setTextSize(15.5f);
+            tvBal.setTypeface(null, android.graphics.Typeface.BOLD);
+            LinearLayout.LayoutParams balParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            balParams.topMargin = (int) (8 * density);
+            tvBal.setLayoutParams(balParams);
+            card.addView(tvBal);
+
+            // Inflow
+            TextView tvIn = new TextView(this);
+            tvIn.setText("In: Rs. " + intCurrencyFmt.format(bStats.totalInflow));
+            tvIn.setTextColor(Color.parseColor("#059669"));
+            tvIn.setTextSize(10.5f);
+            tvIn.setTypeface(null, android.graphics.Typeface.BOLD);
+            LinearLayout.LayoutParams inParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            inParams.topMargin = (int) (4 * density);
+            tvIn.setLayoutParams(inParams);
+            card.addView(tvIn);
+
+            // Outflow
+            TextView tvOut = new TextView(this);
+            tvOut.setText("Out: Rs. " + intCurrencyFmt.format(bStats.totalOutflow));
+            tvOut.setTextColor(Color.parseColor("#E11D48"));
+            tvOut.setTextSize(10.5f);
+            card.addView(tvOut);
+
+            // Tap card to filter transactions by that bank
+            final int spinnerIndex = i;
+            card.setOnClickListener(v -> {
+                if (spinnerBankFilter != null) {
+                    spinnerBankFilter.setSelection(spinnerIndex);
+                }
+            });
+
+            llAccountLedgersContainer.addView(card);
+        }
     }
 
     private void renderTransactionsList() {

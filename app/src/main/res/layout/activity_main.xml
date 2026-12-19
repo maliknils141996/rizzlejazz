@@ -243,7 +243,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="↓ In: Rs. 0 (0)"
+                    android:text="In: Rs. 0 (0)"
                     android:textColor="#34D399"
                     android:textSize="12sp"
                     android:textStyle="bold"
@@ -257,7 +257,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="↑ Out: Rs. 0 (0)"
+                    android:text="Out: Rs. 0 (0)"
                     android:textColor="#FDA4AF"
                     android:textSize="12sp"
                     android:textStyle="bold"
@@ -305,138 +305,45 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- SECTION: DUAL ACCOUNTS (JAZZCASH & EASYPAISA) -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Account Ledgers"
-            android:textColor="#0F172A"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            android:layout_marginTop="20dp" />
-
+        <!-- SECTION: HORIZONTAL SCROLLABLE ACCOUNT LEDGERS (ALL BANKS & WALLETS) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="20dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Account Ledgers"
+                android:textColor="#0F172A"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Swipe Left / Right →"
+                android:textColor="#64748B"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:clipToPadding="false"
             android:layout_marginTop="8dp">
 
-            <!-- 1. JAZZCASH CARD -->
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/llAccountLedgersContainer"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                android:background="@drawable/card_jazzcash_white"
-                android:padding="14dp"
-                android:elevation="1dp"
-                android:layout_marginEnd="6dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="JAZZCASH"
-                        android:textColor="#FFFFFF"
-                        android:textSize="9sp"
-                        android:textStyle="bold"
-                        android:paddingHorizontal="6dp"
-                        android:paddingVertical="2dp"
-                        android:background="#ED1C24" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvJazzNetBalance"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Rs. 0.00"
-                    android:textColor="#0F172A"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:layout_marginTop="8dp" />
-
-                <TextView
-                    android:id="@+id/tvJazzInflow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="↓ In: Rs. 0"
-                    android:textColor="#059669"
-                    android:textSize="10sp"
-                    android:textStyle="bold"
-                    android:layout_marginTop="4dp" />
-
-                <TextView
-                    android:id="@+id/tvJazzOutflow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="↑ Out: Rs. 0"
-                    android:textColor="#E11D48"
-                    android:textSize="10sp" />
-            </LinearLayout>
-
-            <!-- 2. EASYPAISA CARD -->
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                android:background="@drawable/card_easypaisa_white"
-                android:padding="14dp"
-                android:elevation="1dp"
-                android:layout_marginStart="6dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="EASYPAISA"
-                        android:textColor="#FFFFFF"
-                        android:textSize="9sp"
-                        android:textStyle="bold"
-                        android:paddingHorizontal="6dp"
-                        android:paddingVertical="2dp"
-                        android:background="#00A651" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvEasyNetBalance"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Rs. 0.00"
-                    android:textColor="#0F172A"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:layout_marginTop="8dp" />
-
-                <TextView
-                    android:id="@+id/tvEasyInflow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="↓ In: Rs. 0"
-                    android:textColor="#059669"
-                    android:textSize="10sp"
-                    android:textStyle="bold"
-                    android:layout_marginTop="4dp" />
-
-                <TextView
-                    android:id="@+id/tvEasyOutflow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="↑ Out: Rs. 0"
-                    android:textColor="#E11D48"
-                    android:textSize="10sp" />
-            </LinearLayout>
-        </LinearLayout>
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
 
         <!-- LIVE TRANSACTIONS FEED HEADER WITH PDF DOWNLOAD -->
         <LinearLayout
