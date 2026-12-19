@@ -21,11 +21,15 @@ import java.nio.charset.StandardCharsets;
 
 public class ActivationActivity extends Activity {
 
+    private static final String SUPPORT_WHATSAPP_NUMBER = "923067791206";
+
     private TextView tvDeviceId;
     private EditText etLicenseKey;
     private TextView tvStatusMessage;
     private Button btnActivate;
     private Button btnCopyDeviceId;
+    private Button btnShareDeviceIdWhatsApp;
+    private Button btnPasteLicenseKey;
     private Button btnWhatsAppSupport;
     private View llActivationPermBanner;
     private Button btnActivationAllowPerm;
@@ -48,6 +52,8 @@ public class ActivationActivity extends Activity {
         tvStatusMessage = findViewById(R.id.tvStatusMessage);
         btnActivate = findViewById(R.id.btnActivate);
         btnCopyDeviceId = findViewById(R.id.btnCopyDeviceId);
+        btnShareDeviceIdWhatsApp = findViewById(R.id.btnShareDeviceIdWhatsApp);
+        btnPasteLicenseKey = findViewById(R.id.btnPasteLicenseKey);
         btnWhatsAppSupport = findViewById(R.id.btnWhatsAppSupport);
         llActivationPermBanner = findViewById(R.id.llActivationPermBanner);
         btnActivationAllowPerm = findViewById(R.id.btnActivationAllowPerm);
@@ -64,6 +70,12 @@ public class ActivationActivity extends Activity {
         }
 
         btnCopyDeviceId.setOnClickListener(v -> copyDeviceIdToClipboard());
+        if (btnShareDeviceIdWhatsApp != null) {
+            btnShareDeviceIdWhatsApp.setOnClickListener(v -> openWhatsAppForSupport());
+        }
+        if (btnPasteLicenseKey != null) {
+            btnPasteLicenseKey.setOnClickListener(v -> pasteLicenseFromClipboard());
+        }
         btnActivate.setOnClickListener(v -> handleActivation());
         btnWhatsAppSupport.setOnClickListener(v -> openWhatsAppForSupport());
 
@@ -137,12 +149,30 @@ public class ActivationActivity extends Activity {
         }
     }
 
+    private void pasteLicenseFromClipboard() {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard == null || !clipboard.hasPrimaryClip() || clipboard.getPrimaryClip() == null
+                || clipboard.getPrimaryClip().getItemCount() == 0) {
+            Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CharSequence text = clipboard.getPrimaryClip().getItemAt(0).coerceToText(this);
+        if (text == null || text.toString().trim().isEmpty()) {
+            Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String pasted = text.toString().trim();
+        etLicenseKey.setText(pasted);
+        etLicenseKey.setSelection(pasted.length());
+        Toast.makeText(this, "License key pasted!", Toast.LENGTH_SHORT).show();
+    }
+
     private void openWhatsAppForSupport() {
         try {
-            String text = "Hello! I want to request a trial/license for PayVox Soundbox.\nMy Device ID: " + currentDeviceId;
+            String text = "Assalam-o-Alaikum! Mujhe PayVox Soundbox ka Trial / License chahiye.\nMy Device ID: " + currentDeviceId;
             String encoded = URLEncoder.encode(text, StandardCharsets.UTF_8.name());
             Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setData(Uri.parse("https://wa.me/?text=" + encoded));
+            intent.setData(Uri.parse("https://wa.me/" + SUPPORT_WHATSAPP_NUMBER + "?text=" + encoded));
             startActivity(intent);
         } catch (Exception e) {
             Toast.makeText(this, "WhatsApp could not be opened: " + e.getMessage(), Toast.LENGTH_SHORT).show();

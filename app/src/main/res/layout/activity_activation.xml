@@ -111,19 +111,36 @@
                     android:layout_weight="1"
                     android:text="PV-XXXX-XXXX"
                     android:textColor="#0F172A"
-                    android:textSize="18sp"
+                    android:textSize="16sp"
                     android:fontFamily="monospace"
                     android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/btnCopyDeviceId"
                     android:layout_width="wrap_content"
-                    android:layout_height="38dp"
-                    android:text="Copy ID"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="Copy"
                     android:textColor="#FFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold"
                     android:backgroundTint="#6D28D9"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp" />
+
+                <Button
+                    android:id="@+id/btnShareDeviceIdWhatsApp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:layout_marginStart="6dp"
+                    android:text="WhatsApp"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:backgroundTint="#25D366"
                     android:insetTop="0dp"
                     android:insetBottom="0dp" />
             </LinearLayout>
@@ -156,19 +173,42 @@
                 android:textStyle="bold"
                 android:letterSpacing="0.08" />
 
-            <EditText
-                android:id="@+id/etLicenseKey"
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:background="@drawable/tab_unselected"
-                android:hint="PV-XXXX-YYYY"
-                android:textColorHint="#94A3B8"
-                android:textColor="#0F172A"
-                android:fontFamily="monospace"
-                android:textSize="13sp"
-                android:inputType="textNoSuggestions|textVisiblePassword"
-                android:paddingHorizontal="14dp"
-                android:layout_marginTop="8dp" />
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="8dp">
+
+                <EditText
+                    android:id="@+id/etLicenseKey"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/tab_unselected"
+                    android:hint="PV-XXXX-YYYY"
+                    android:textColorHint="#94A3B8"
+                    android:textColor="#0F172A"
+                    android:fontFamily="monospace"
+                    android:textSize="13sp"
+                    android:inputType="textNoSuggestions|textVisiblePassword"
+                    android:paddingHorizontal="14dp" />
+
+                <Button
+                    android:id="@+id/btnPasteLicenseKey"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="14dp"
+                    android:layout_marginStart="8dp"
+                    android:text="Paste"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:backgroundTint="#0F172A"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp" />
+            </LinearLayout>
 
             <Button
                 android:id="@+id/btnActivate"
